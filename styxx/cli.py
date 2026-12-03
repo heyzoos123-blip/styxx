@@ -2647,6 +2647,13 @@ def cmd_publish(args):
     return 0 if result is not None else 1
 
 
+def cmd_pq(args):
+    """Post-quantum signatures over exact bytes: every argument after `pq` goes to `python -m styxx.pq`."""
+    from . import pq as _pq
+
+    return _pq.main(args.pq_args)
+
+
 # ══════════════════════════════════════════════════════════════════
 # Argparse entry point
 # ══════════════════════════════════════════════════════════════════
@@ -3466,6 +3473,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_feed.add_argument("name", nargs="?", help="override agent name")
     p_feed.set_defaults(func=cmd_feed)
+
+    # pq — post-quantum signatures (styxx.pq): keygen, sign, verify, anchor
+    p_pq = sub.add_parser(
+        "pq",
+        help="post-quantum signatures over exact bytes: keygen, sign, verify, anchor",
+        add_help=False,
+        prefix_chars="+",   # so `--help` and every other flag reach styxx.pq's own parser untouched
+    )
+    p_pq.add_argument("pq_args", nargs=argparse.REMAINDER)
+    p_pq.set_defaults(func=cmd_pq)
 
     return p
 
