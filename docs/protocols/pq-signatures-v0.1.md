@@ -63,7 +63,7 @@ string is read: an encoding whose pad bits are not zero decodes to the same byte
 
 ## 4. Verification
 
-`verify(bytes, envelope, expected key_id or none)` returns the first status that applies. Every check is
+`verify(bytes, envelope, expected key_id or none)` returns the earliest status in the table below that applies. Every check is
 computed and recorded in `checks`, so a reader sees all of them:
 
 | status | when |
@@ -103,7 +103,7 @@ Two kinds are added to the clock's vocabulary:
 The clock's roster (`styxx.clock.MINTS`) pairs each $STYXX mint with its one creator wallet. Anchors are
 now made on `G1DnVsXND2tznAq8tZm9uszisMVdzroDQjFGTnJMpump` from wallet
 `49oUGE67C6hG1PQTdsRHkfsEUHn4YwcTSitiuotdg9pG`, and their recorded lines name that mint. A line that
-names no mint is read against the first mint and its wallet, as before. A line cannot name a wallet.
+names no mint is read against the original mint and its wallet, as before. A line cannot name a wallet.
 
 ## 7. Commands
 

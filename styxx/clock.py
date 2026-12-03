@@ -10,7 +10,7 @@ every recorded anchor against the chain.
 
 Which mint, which wallet (2026-12-03). MINTS is the roster: each $STYXX mint with the one creator
 wallet whose transfers of it anchor. A line that names no mint is read against MINT and CREATOR, the
-first mint and its wallet, exactly as every line was read before the roster existed. A line that
+original mint and its wallet, exactly as every line was read before the roster existed. A line that
 names a mint (`"mint": ...`) is read against that mint and the wallet the roster pairs with it, and a
 mint not on the roster is MALFORMED_LINE: no line chooses its own wallet. `command` and `memo` on the
 command line build for CURRENT_MINT, the mint anchors are made on now, and print the line to record
@@ -85,7 +85,7 @@ import sys
 import time
 import urllib.request
 
-MINT = "93ihpGjLVnhghXciSeFovXwKF762rwcigW12kSQBpump"        # the first mint: a line that names none
+MINT = "93ihpGjLVnhghXciSeFovXwKF762rwcigW12kSQBpump"        # the original mint: a line that names none
 CREATOR = "74gZN4yQjGCMpHqmWWSEYkNKwrb1TUybXWhAD6vMoMQ2"     # its creator wallet
 CURRENT_MINT = "G1DnVsXND2tznAq8tZm9uszisMVdzroDQjFGTnJMpump"  # the mint anchors are made on now (created 2026-11-10)
 CURRENT_CREATOR = "49oUGE67C6hG1PQTdsRHkfsEUHn4YwcTSitiuotdg9pG"

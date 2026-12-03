@@ -14,11 +14,17 @@ interoperability. Implementable without importing styxx.
   `adversarial`, `hallucination`) used by the handoff protocol and any
   downstream A2A tooling.
 
+- [**pq-signatures-v0.1.md**](pq-signatures-v0.1.md) — `styxx/pq/sig/0.1`:
+  a post-quantum signature (SLH-DSA, FIPS 205) over a file's exact bytes,
+  and the `pq-key` and `pq-sig` anchors that bind its key to the creator
+  wallet and bound its time. Reference code: [`styxx/pq.py`](../../styxx/pq.py).
+
 ## Status
 
 | Protocol | Version | Status |
 |---|---|---|
 | `styxx-handoff` | 1 | Stable |
+| `styxx/pq/sig` | 0.1 | Draft |
 
 ## Non-styxx Implementers
 

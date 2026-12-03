@@ -427,7 +427,7 @@ def test_the_post_quantum_kinds_have_exact_memos():
     assert ledger.memo("pq-sig", D) == f"styxx pq-sig {D}"
 
 
-def test_the_roster_pairs_each_mint_with_one_wallet_and_keeps_the_first():
+def test_the_roster_pairs_each_mint_with_one_wallet_and_keeps_the_original():
     assert ledger.MINTS[ledger.MINT] == ledger.CREATOR
     assert ledger.MINTS[ledger.CURRENT_MINT] == ledger.CURRENT_CREATOR
     assert ledger.MINT == "93ihpGjLVnhghXciSeFovXwKF762rwcigW12kSQBpump"
@@ -461,14 +461,14 @@ def test_a_seal_on_the_current_mint_scans_the_current_wallet():
     assert r["status"] == "ANCHORED" and r["checks"]["earliest"] is True
 
 
-def test_a_line_naming_the_current_mint_refuses_the_first_wallet_and_the_first_mint():
+def test_a_line_naming_the_current_mint_refuses_the_original_wallet_and_mint():
     m = ledger.memo("pq-key", D)
     line = _line("pq-key", mint=ledger.CURRENT_MINT)
     assert _check(line, _tx_on(m, mint=ledger.CURRENT_MINT, signer=ledger.CREATOR))["status"] == "NOT_CREATOR"
     assert _check(line, _tx_on(m, mint=ledger.MINT, signer=ledger.CURRENT_CREATOR))["status"] == "NO_TRANSFER"
 
 
-def test_a_line_naming_no_mint_is_read_against_the_first_as_before():
+def test_a_line_naming_no_mint_is_read_against_the_original_as_before():
     m = ledger.memo("pq-key", D)
     r = _check(_line("pq-key"), _tx_on(m, mint=ledger.CURRENT_MINT, signer=ledger.CURRENT_CREATOR))
     assert r["status"] == "NOT_CREATOR" and r["mint"] == ledger.MINT

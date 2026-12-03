@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """styxx.pq — post-quantum signatures over exact bytes, with the clock as their timestamp.
 
-Spec: ``papers/pq/SPEC_pq_v01_2026_12_03.md``. The signature is SLH-DSA (FIPS 205, ``styxx.slhdsa``),
+Spec: ``docs/protocols/pq-signatures-v0.1.md``. The signature is SLH-DSA (FIPS 205, ``styxx.slhdsa``),
 whose only assumption is SHA-256. It signs a statement naming the sha256 and size of a file's exact
 bytes, so any artifact the lab writes (a sworn receipt, an OATH certificate, a charon log, a build
 update) can carry a signature that a quantum computer able to break ed25519 cannot forge.
@@ -9,10 +9,10 @@ update) can carry a signature that a quantum computer able to break ed25519 cann
     python -m styxx.pq keygen lab                          # lab.pqsecret.json (0600) and lab.pqkey.json
     python -m styxx.pq anchor lab.pqkey.json               # the clock memo binding the key: pq-key <key_id>
     python -m styxx.pq sign UPDATE.md --key lab.pqsecret.json      # writes UPDATE.md.pqsig.json
-    python -m styxx.pq verify UPDATE.md --key lab.pqkey.json       # HELD, or the first check that failed
+    python -m styxx.pq verify UPDATE.md --key lab.pqkey.json       # HELD, or the earliest check that failed
     python -m styxx.pq anchor UPDATE.md.pqsig.json         # the clock memo for the signature: pq-sig <digest>
 
-What verify() checks, in this order; the first failure is the status, and ``checks`` records every
+What verify() checks, in this order; the earliest failure is the status, and ``checks`` records every
 check that was computed:
 
     MALFORMED_ENVELOPE  not the object section 3 of the spec defines: a key missing, extra or written
@@ -329,7 +329,7 @@ def main(argv=None) -> int:
     s.add_argument("--key", required=True, help="the .pqsecret.json file")
     s.add_argument("--out", default=None)
     s.add_argument("--name", default=None, help="the subject name to sign (default: the file's name)")
-    v = sub.add_parser("verify", help="HELD, or the first check that failed")
+    v = sub.add_parser("verify", help="HELD, or the earliest check that failed")
     v.add_argument("subject")
     v.add_argument("--sig", default=None, help="the envelope (default: SUBJECT.pqsig.json)")
     g = v.add_mutually_exclusive_group()
