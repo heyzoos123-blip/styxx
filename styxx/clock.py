@@ -5,8 +5,16 @@ An anchor is a memo on a $STYXX transfer from the creator wallet to itself, carr
 of a claim. This module builds the exact memo (so no anchor is ever mistyped) and re-verifies
 every recorded anchor against the chain.
 
-    python -m styxx.clock memo sworn-receipt <digest>          # prints the memo and the command
+    python -m styxx.clock memo sworn-receipt <digest>          # prints the memo, the command and the line
     python -m styxx.clock verify papers/charon/anchors.jsonl    # re-checks every line on chain
+
+Which mint, which wallet (2026-12-03). MINTS is the roster: each $STYXX mint with the one creator
+wallet whose transfers of it anchor. A line that names no mint is read against MINT and CREATOR, the
+first mint and its wallet, exactly as every line was read before the roster existed. A line that
+names a mint (`"mint": ...`) is read against that mint and the wallet the roster pairs with it, and a
+mint not on the roster is MALFORMED_LINE: no line chooses its own wallet. `command` and `memo` on the
+command line build for CURRENT_MINT, the mint anchors are made on now, and print the line to record
+with its mint named.
 
 What verify() checks, per line, in this order — the first failure is the line's status, and the
 line's `checks` map records every check that was computed, so a reader sees all of them:
@@ -77,9 +85,12 @@ import sys
 import time
 import urllib.request
 
-MINT = "93ihpGjLVnhghXciSeFovXwKF762rwcigW12kSQBpump"
-CREATOR = "74gZN4yQjGCMpHqmWWSEYkNKwrb1TUybXWhAD6vMoMQ2"
-KINDS = ("sworn-receipt", "sealed-prereg", "sealed-canaries", "charon-head")
+MINT = "93ihpGjLVnhghXciSeFovXwKF762rwcigW12kSQBpump"        # the first mint: a line that names none
+CREATOR = "74gZN4yQjGCMpHqmWWSEYkNKwrb1TUybXWhAD6vMoMQ2"     # its creator wallet
+CURRENT_MINT = "G1DnVsXND2tznAq8tZm9uszisMVdzroDQjFGTnJMpump"  # the mint anchors are made on now (created 2026-11-10)
+CURRENT_CREATOR = "49oUGE67C6hG1PQTdsRHkfsEUHn4YwcTSitiuotdg9pG"
+MINTS = {MINT: CREATOR, CURRENT_MINT: CURRENT_CREATOR}
+KINDS = ("sworn-receipt", "sealed-prereg", "sealed-canaries", "charon-head", "pq-key", "pq-sig")
 SEAL_KINDS = ("sealed-prereg", "sealed-canaries")
 MEMO_PROGRAMS = {"MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo"}
 TOKEN_PROGRAMS = {"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"}
@@ -100,8 +111,25 @@ def memo(kind: str, digest: str) -> str:
     return f"styxx {kind} {digest}"
 
 
-def command(kind: str, digest: str, wallet: str = CREATOR) -> str:
-    return f'spl-token transfer {MINT} 1 {wallet} --with-memo "{memo(kind, digest)}"'
+def command(kind: str, digest: str, wallet: str | None = None, mint: str = CURRENT_MINT) -> str:
+    """The spl-token command that sends the anchor: one token of `mint` from its creator wallet to
+    itself, with the memo. The wallet defaults to the one the roster pairs with the mint."""
+    if mint not in MINTS:
+        raise ValueError(f"mint must be one of {sorted(MINTS)}")
+    return f'spl-token transfer {mint} 1 {wallet or MINTS[mint]} --with-memo "{memo(kind, digest)}"'
+
+
+def record_line(kind: str, digest: str, tx: str, mint: str = CURRENT_MINT, n: int | None = None) -> dict:
+    """The line to append to an anchors file once the transaction confirms; it names its mint unless
+    the mint is MINT, so the line is read against the wallet that sent it."""
+    if mint not in MINTS:
+        raise ValueError(f"mint must be one of {sorted(MINTS)}")
+    memo(kind, digest)
+    line: dict = {} if n is None else {"n": n}
+    line.update(kind=kind, digest=digest, tx=tx)
+    if mint != MINT:
+        line["mint"] = mint
+    return line
 
 
 def _b58decode(s: str) -> bytes:
@@ -330,6 +358,12 @@ def check_line(line: dict, rpcs=RPCS, fetch=_rpc, wallet: str = CREATOR, mint: s
     out["memo_expected"] = expected
     if "memo" in line and line["memo"] != expected:
         return fail("MALFORMED_LINE", detail="the line's recorded memo is not the memo its kind and digest imply")
+    if "mint" in line:
+        # the roster pairs each mint with its one wallet: a line names a mint, never a wallet
+        if not isinstance(line["mint"], str) or line["mint"] not in MINTS:
+            return fail("MALFORMED_LINE", detail=f"mint {line['mint']!r} is not on the roster")
+        mint, wallet = line["mint"], MINTS[line["mint"]]
+    out["mint"] = mint
 
     try:
         tx = fetch("getTransaction", [line["tx"], {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0}], rpcs)
@@ -434,7 +468,8 @@ def verify(path: str, rpcs=RPCS, fetch=_rpc, max_candidates: int | None = None) 
 def main(argv=None) -> int:  # pragma: no cover
     argv = list(sys.argv[1:] if argv is None else argv)
     if len(argv) >= 3 and argv[0] == "memo":
-        print(memo(argv[1], argv[2])); print(command(argv[1], argv[2])); return 0
+        print(memo(argv[1], argv[2])); print(command(argv[1], argv[2]))
+        print(json.dumps(record_line(argv[1], argv[2], "<the transaction signature>"))); return 0
     if len(argv) >= 2 and argv[0] == "verify":
         cap = None
         if "--max-candidates" in argv:

@@ -402,3 +402,80 @@ def test_the_checks_map_records_every_check_even_when_an_earlier_one_fails():
     assert r["status"] == "NOT_CREATOR"
     assert r["checks"] == {"succeeded": True, "memo": True, "creator": False, "transfer": False, "time": False,
                            "slot_recorded": True, "time_recorded": True}
+
+
+# ---------------------------------------------------------------- the roster (2026-12-03): one wallet per mint
+
+TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+
+
+def _tx_on(memo_text, *, mint, signer):
+    """A Token-2022 transferChecked of `mint` signed by `signer`, carrying the memo."""
+    return {"slot": 123, "blockTime": 1_764_770_000,
+            "transaction": {"message": {"accountKeys": [{"pubkey": signer, "signer": True, "writable": True}],
+                                        "instructions": [
+                                            {"program": "spl-token", "programId": TOKEN_2022,
+                                             "parsed": {"type": "transferChecked",
+                                                        "info": {"mint": mint, "authority": signer,
+                                                                 "tokenAmount": {"amount": "1"}}}},
+                                            {"program": "spl-memo", "programId": MEMO_PROGRAM, "parsed": memo_text}]}},
+            "meta": {"err": None, "innerInstructions": []}}
+
+
+def test_the_post_quantum_kinds_have_exact_memos():
+    assert ledger.memo("pq-key", D) == f"styxx pq-key {D}"
+    assert ledger.memo("pq-sig", D) == f"styxx pq-sig {D}"
+
+
+def test_the_roster_pairs_each_mint_with_one_wallet_and_keeps_the_first():
+    assert ledger.MINTS[ledger.MINT] == ledger.CREATOR
+    assert ledger.MINTS[ledger.CURRENT_MINT] == ledger.CURRENT_CREATOR
+    assert ledger.MINT == "93ihpGjLVnhghXciSeFovXwKF762rwcigW12kSQBpump"
+
+
+def test_command_builds_for_the_current_mint_from_its_wallet():
+    c = ledger.command("pq-key", D)
+    assert c == f'spl-token transfer {ledger.CURRENT_MINT} 1 {ledger.CURRENT_CREATOR} --with-memo "styxx pq-key {D}"'
+    assert ledger.CREATOR in ledger.command("sworn-receipt", D, mint=ledger.MINT)
+    with pytest.raises(ValueError):
+        ledger.command("pq-key", D, mint=ATTACKER)
+
+
+def test_the_record_line_names_its_mint_unless_it_is_the_first():
+    assert ledger.record_line("pq-sig", D, "sigX") == {"kind": "pq-sig", "digest": D, "tx": "sigX",
+                                                       "mint": ledger.CURRENT_MINT}
+    assert "mint" not in ledger.record_line("pq-sig", D, "sigX", mint=ledger.MINT)
+    assert ledger.record_line("pq-sig", D, "sigX", n=7)["n"] == 7
+
+
+def test_a_line_naming_the_current_mint_is_anchored_by_its_wallet():
+    m = ledger.memo("pq-key", D)
+    line = _line("pq-key", mint=ledger.CURRENT_MINT)
+    r = _check(line, _tx_on(m, mint=ledger.CURRENT_MINT, signer=ledger.CURRENT_CREATOR))
+    assert r["status"] == "ANCHORED" and r["mint"] == ledger.CURRENT_MINT
+
+
+def test_a_seal_on_the_current_mint_scans_the_current_wallet():
+    m = ledger.memo("sealed-prereg", D)
+    r = _check(_line(mint=ledger.CURRENT_MINT), _tx_on(m, mint=ledger.CURRENT_MINT, signer=ledger.CURRENT_CREATOR))
+    assert r["status"] == "ANCHORED" and r["checks"]["earliest"] is True
+
+
+def test_a_line_naming_the_current_mint_refuses_the_first_wallet_and_the_first_mint():
+    m = ledger.memo("pq-key", D)
+    line = _line("pq-key", mint=ledger.CURRENT_MINT)
+    assert _check(line, _tx_on(m, mint=ledger.CURRENT_MINT, signer=ledger.CREATOR))["status"] == "NOT_CREATOR"
+    assert _check(line, _tx_on(m, mint=ledger.MINT, signer=ledger.CURRENT_CREATOR))["status"] == "NO_TRANSFER"
+
+
+def test_a_line_naming_no_mint_is_read_against_the_first_as_before():
+    m = ledger.memo("pq-key", D)
+    r = _check(_line("pq-key"), _tx_on(m, mint=ledger.CURRENT_MINT, signer=ledger.CURRENT_CREATOR))
+    assert r["status"] == "NOT_CREATOR" and r["mint"] == ledger.MINT
+
+
+@pytest.mark.parametrize("mint", [ATTACKER, "", 7, None])
+def test_a_mint_off_the_roster_is_malformed(mint):
+    m = ledger.memo("pq-key", D)
+    r = _check(_line("pq-key", mint=mint), _tx_on(m, mint=ATTACKER, signer=ATTACKER))
+    assert r["status"] == "MALFORMED_LINE" and "roster" in r["detail"]
