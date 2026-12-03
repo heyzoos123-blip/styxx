@@ -479,3 +479,19 @@ def test_a_mint_off_the_roster_is_malformed(mint):
     m = ledger.memo("pq-key", D)
     r = _check(_line("pq-key", mint=mint), _tx_on(m, mint=ATTACKER, signer=ATTACKER))
     assert r["status"] == "MALFORMED_LINE" and "roster" in r["detail"]
+
+
+def test_every_chain_read_accepts_version_1_transactions():
+    """Solana serves version-1 transactions (seen on mainnet 2026-12-03). An endpoint asked with
+    maxSupportedTransactionVersion 0 refuses one, which would read a version-1 anchor as RPC_ERROR and an
+    earlier version-1 memo as unresolved. Every getTransaction and getBlock the clock sends asks for 1."""
+    asked = []
+    inner = _chain(_tx(ledger.memo("sealed-prereg", D)))
+
+    def spy(method, params, rpcs=None):
+        if method in ("getTransaction", "getBlock"):
+            asked.append(params[1].get("maxSupportedTransactionVersion"))
+        return inner(method, params, rpcs)
+
+    assert ledger.check_line(_line(), fetch=spy)["status"] == "ANCHORED"
+    assert asked and set(asked) == {1}

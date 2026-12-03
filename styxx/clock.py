@@ -301,7 +301,7 @@ def earliest_memo(digest: str, wallet: str = CREATOR, fetch=_rpc, rpcs=RPCS, kin
     qualifying, foreign, unresolved = [], [], []
     for e in listed:
         try:
-            tx = fetch("getTransaction", [e["signature"], {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0}], rpcs)
+            tx = fetch("getTransaction", [e["signature"], {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 1}], rpcs)
         except RuntimeError:
             tx = None
         if not isinstance(tx, dict):
@@ -366,7 +366,7 @@ def check_line(line: dict, rpcs=RPCS, fetch=_rpc, wallet: str = CREATOR, mint: s
     out["mint"] = mint
 
     try:
-        tx = fetch("getTransaction", [line["tx"], {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0}], rpcs)
+        tx = fetch("getTransaction", [line["tx"], {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 1}], rpcs)
     except RuntimeError as e:
         return fail("RPC_ERROR", detail=str(e))
     out["rpc"] = getattr(fetch, "last_endpoint", None)
@@ -406,7 +406,7 @@ def check_line(line: dict, rpcs=RPCS, fetch=_rpc, wallet: str = CREATOR, mint: s
     if line["kind"] in SEAL_KINDS:
         try:
             blk = fetch("getBlock", [tx["slot"], {"encoding": "json", "transactionDetails": "none", "rewards": False,
-                                                  "maxSupportedTransactionVersion": 0}], rpcs)
+                                                  "maxSupportedTransactionVersion": 1}], rpcs)
         except RuntimeError as e:
             return fail("BEACON_UNAVAILABLE", detail=str(e))
         b58 = (blk or {}).get("blockhash") if isinstance(blk, dict) else None
